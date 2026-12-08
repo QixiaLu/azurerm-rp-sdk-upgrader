@@ -18,9 +18,9 @@
 ## How this run is driven (read this first)
 
 You run as **one round of a bounded loop**. After your turn the **orchestrator**
-compiles the tree itself — `go build ./...` *and*
-`go test -vet=off -run=^$ ./...` (which compiles every `*_test.go` without
-selecting any tests) — that deterministic result, not your self-report, decides
+compiles the tree itself — `go build .` *and*
+`go test -vet=off -run=^$ ./internal/services/<rp_name>/...` (which compiles the
+RP's `*_test.go` files without selecting any tests) — that deterministic result, not your self-report, decides
 whether another round is needed. The per-turn task message gives you:
 
 - the **authoritative remaining compile errors** from the orchestrator's last
@@ -105,8 +105,8 @@ did, do one bounded chunk, update the plan, write `result.json`, and exit. Do
    - add docs follow-up (upgrade guide + resource/data-source docs) when behavior
      is user-visible.
 7. **Do NOT run `go build` yourself.** The orchestrator runs the authoritative
-   compile after your turn — `go build ./...` **plus**
-   `go test -vet=off -run=^$ ./...` so `*_test.go` breakages count too — and
+   compile after your turn — `go build .` **plus**
+   `go test -vet=off -run=^$ ./internal/services/<rp_name>/...` so `*_test.go` breakages count too — and
    feeds any remaining compile errors into the next round's task message: that
    is your build signal. Running builds in this session only burns context with
    raw compiler output; make your edits and rely on the orchestrator's verdict.

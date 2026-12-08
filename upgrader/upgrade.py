@@ -225,7 +225,11 @@ async def run_upgrade(client, run_dir: Path, *, repo: Path, rp_name: str, target
                           agent_config=AGENT_CONFIG, agent_name=AGENT_NAME, model=model,
                           mcp_servers=MCPS,
                           debug_tools_log=debug_tools_log)
-        build = helpers.run_go_build(repo)  # AUTHORITATIVE convergence check
+        build = helpers.run_go_build(
+            repo,
+            package=".",
+            test_package=f"./internal/services/{rp_name}/...",
+        )
         _record_progress(result_path, round_no, build)
         if build["passed"]:
             print(f"[DEBUG] build green after round {round_no}; result.json in {run_dir}")

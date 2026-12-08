@@ -53,7 +53,7 @@ class TestBreakingChangeStage(unittest.TestCase):
                 ["git", "apply", "-"],
                 [
                     "go", "test", "-v",
-                    "./internal/services/keyvault", "-run", "TestAccKeyVault_",
+                    "./internal/services/keyvault/...", "-run", "TestAccKeyVault_",
                     "-parallel", "5", "-timeout", "180m",
                 ],
                 ["git", "apply", "--reverse", "-"],

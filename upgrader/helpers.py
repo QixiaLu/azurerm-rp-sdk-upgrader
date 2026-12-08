@@ -1066,7 +1066,7 @@ def go_test_argv(rp_name: str, test_regex: str, parallel: int,
     """Build the direct acceptance-test command without shell quoting."""
     return [
         "go", "test",
-        f"./internal/services/{rp_name}",
+        f"./internal/services/{rp_name}/...",
         f"-run={test_regex}",
         "-parallel", str(int(parallel)),
         "-timeout", f"{int(timeout_min)}m",

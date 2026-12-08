@@ -88,7 +88,7 @@ def run_breaking_change(*, repo: Path, run_dir: Path, provider_version: str,
         env = credentials.subprocess_env(*helpers.ACCTEST_REQUIRED_ENV)
         env.update({"TF_ACC": "1", "TF_ACC_PROVIDER_VERSION": provider_version})
         command = [
-            "go", "test", "-v", f"./internal/services/{service}",
+            "go", "test", "-v", f"./internal/services/{service}/...",
             "-run", test_regex, "-parallel", str(parallel), "-timeout", _TEST_TIMEOUT,
         ]
         with log_path.open("w", encoding="utf-8") as log:

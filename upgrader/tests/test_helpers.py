@@ -348,7 +348,7 @@ class AcctestLaunchTests(unittest.TestCase):
         self.assertEqual(
             helpers.go_test_argv("keyvault", "TestAccFoo(Bar|Baz)$", 5, 0),
             [
-                "go", "test", "./internal/services/keyvault",
+                "go", "test", "./internal/services/keyvault/...",
                 "-run=TestAccFoo(Bar|Baz)$",
                 "-parallel", "5",
                 "-timeout", "0m",
@@ -378,7 +378,7 @@ class AcctestLaunchTests(unittest.TestCase):
         self.assertEqual(
             argv,
             [
-                "go", "test", "./internal/services/keyvault",
+                "go", "test", "./internal/services/keyvault/...",
                 "-run=TestAccKeyVault$",
                 "-parallel", "7",
                 "-timeout", "30m",
