@@ -12,6 +12,7 @@ Two groups of functions:
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -19,7 +20,7 @@ import subprocess
 import time
 import base64
 import urllib.error
-import urllib.request
+import urllib.parse
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -110,7 +111,7 @@ _TEST_TOKEN = re.compile(r"Test[A-Za-z0-9_]+(?:/[^\s:]+)?")
 
 # TeamCity marks a passing occurrence as ``SUCCESS``; anything else (FAILURE,
 # ERROR, ...) counts as a known-failing baseline entry.
-_BASELINE_PASS = "SUCCESS"
+_BASELINE_SUCCESS = "SUCCESS"
 
 # First line that looks like the actual assertion / error, used to cluster
 # many failing tests under one root cause.
@@ -201,7 +202,7 @@ def new_failures(local_tests: dict[str, str], baseline: dict[str, str]) -> list[
     TeamCity names line up with bare go-test names.
     """
     baseline_failing = {
-        test_key(name) for name, status in baseline.items() if status != _BASELINE_PASS
+        test_key(name) for name, status in baseline.items() if status != _BASELINE_SUCCESS
     }
     new: set[str] = set()
     for name, status in local_tests.items():
@@ -932,25 +933,44 @@ def _teamcity_base_url() -> str:
 
 def _teamcity_get_json(url: str, token: str) -> Any:
     """GET a URL with bearer auth and return parsed JSON, retrying on 5xx."""
-    req = urllib.request.Request(
-        url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"Unsupported URL for TeamCity request: {url!r}")
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    conn_cls = (
+        http.client.HTTPSConnection
+        if parsed.scheme == "https"
+        else http.client.HTTPConnection
+    )
     last_err: Exception | None = None
     for attempt in range(_TEAMCITY_MAX_RETRIES + 1):
+        conn = conn_cls(parsed.netloc, timeout=60)
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            if exc.code in _TEAMCITY_RETRY_STATUS and attempt < _TEAMCITY_MAX_RETRIES:
-                last_err = exc
+            conn.request("GET", path, headers=headers)
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status in _TEAMCITY_RETRY_STATUS and attempt < _TEAMCITY_MAX_RETRIES:
+                last_err = urllib.error.HTTPError(
+                    url, resp.status, resp.reason, resp.headers, None
+                )
                 time.sleep(2 ** attempt)
                 continue
-            raise
-        except urllib.error.URLError as exc:
+            if resp.status >= 400:
+                raise urllib.error.HTTPError(
+                    url, resp.status, resp.reason, resp.headers, None
+                )
+            return json.loads(body.decode("utf-8"))
+        except (OSError, http.client.HTTPException) as exc:
             if attempt < _TEAMCITY_MAX_RETRIES:
                 last_err = exc
                 time.sleep(2 ** attempt)
                 continue
             raise
+        finally:
+            conn.close()
     raise last_err  # pragma: no cover
 
 

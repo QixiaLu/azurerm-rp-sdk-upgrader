@@ -9,14 +9,13 @@ SDK that does not exist upstream yet. Every step is mechanical: progress is writ
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import os
 import re
 import shutil
 import subprocess
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TextIO
@@ -164,9 +163,16 @@ def _wait_until_healthy(process: subprocess.Popen[bytes]) -> None:
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise PrebuildError(f"the Data API exited during startup (exit code {process.returncode})")
-        with contextlib.suppress(OSError, urllib.error.URLError):
-            urllib.request.urlopen(f"{_DATA_API_ENDPOINT}/v1/health", timeout=1).close()
-            return
+        with contextlib.suppress(OSError, http.client.HTTPException):
+            conn = http.client.HTTPConnection("127.0.0.1", _DATA_API_PORT, timeout=1)
+            try:
+                conn.request("GET", "/v1/health")
+                resp = conn.getresponse()
+                resp.read()
+                if 200 <= resp.status < 400:
+                    return
+            finally:
+                conn.close()
         if time.monotonic() >= next_update:
             print(f"[DEBUG] still waiting for the Data API ({int(time.monotonic() - started)}s)")
             next_update += 60
